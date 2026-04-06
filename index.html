@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tic Tac Toe</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: sans-serif;
+        background: #1a1a2e;
+        color: #eee;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        gap: 24px;
+      }
+
+      h1 {
+        font-size: 2rem;
+        letter-spacing: 2px;
+      }
+
+      #status {
+        font-size: 1.2rem;
+        min-height: 1.5em;
+        color: #a0c4ff;
+      }
+
+      #board {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        grid-template-rows: repeat(3, 100px);
+        border: 3px solid #4a90d9;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .cell {
+        background: #16213e;
+        border: 2px solid #4a90d9;
+        font-size: 2.5rem;
+        font-weight: bold;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+        color: #eee;
+        user-select: none;
+      }
+
+      .cell:hover:not(.taken):not(.disabled) {
+        background: #0f3460;
+      }
+      .cell.taken {
+        cursor: default;
+      }
+      .cell.disabled {
+        cursor: default;
+      }
+      .cell.x {
+        color: #ff6b6b;
+      }
+      .cell.o {
+        color: #a0c4ff;
+      }
+
+      .btn {
+        padding: 10px 24px;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        cursor: pointer;
+        background: #0f3460;
+        color: #eee;
+        transition: background 0.15s;
+      }
+
+      .btn:hover {
+        background: #1a5276;
+      }
+
+      #error {
+        color: #ff6b6b;
+        min-height: 1.2em;
+        font-size: 0.95rem;
+      }
+
+      #game-id {
+        color: #888;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Tic Tac Toe</h1>
+    <div id="status">Press "New Game" to start</div>
+    <div id="board"></div>
+    <div id="error"></div>
+    <button class="btn" onclick="newGame()">New Game</button>
+    <div id="game-id"></div>
+
+    <script>
+      const API = "http://127.0.0.1:8000/boards";
+      const TOKEN = "SomeToken";
+      const authHeaders = { "Authorization": `Bearer ${TOKEN}` };
+      let boardId = null;
+      let currentPlayer = "X";
+      let gameStatus = "ongoing";
+
+      function renderEmpty() {
+        const el = document.getElementById("board");
+        el.innerHTML = "";
+        for (let i = 0; i < 9; i++) {
+          const div = document.createElement("div");
+          div.className = "cell disabled";
+          el.appendChild(div);
+        }
+      }
+
+      renderEmpty();
+
+      async function newGame() {
+        clearError();
+        const res = await fetch(`${API}/`, { method: "POST", headers: authHeaders });
+        const data = await res.json();
+        boardId = data.id;
+        currentPlayer = data.current_player;
+        gameStatus = data.status || "ongoing";
+        document.getElementById("game-id").textContent = `Game #${boardId}`;
+        renderBoard(data.board);
+        setStatus(`Player ${currentPlayer}'s turn`);
+      }
+
+      async function makeMove(row, col) {
+        if (gameStatus !== "ongoing") return;
+        clearError();
+
+        const res = await fetch(`${API}/${boardId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", ...authHeaders },
+          body: JSON.stringify({ row, col, current_player: currentPlayer }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.detail);
+          return;
+        }
+
+        currentPlayer = data.current_player;
+        gameStatus = data.status || "ongoing";
+        renderBoard(data.board);
+
+        if (gameStatus === "X_wins") setStatus("X wins!");
+        else if (gameStatus === "O_wins") setStatus("O wins!");
+        else if (gameStatus === "draw") setStatus("It's a draw!");
+        else setStatus(`Player ${currentPlayer}'s turn`);
+      }
+
+      function renderBoard(board) {
+        const el = document.getElementById("board");
+        el.innerHTML = "";
+        board.forEach((row, r) => {
+          row.forEach((cell, c) => {
+            const div = document.createElement("div");
+            const state = cell
+              ? " taken " + cell.toLowerCase()
+              : gameStatus !== "ongoing"
+                ? " disabled"
+                : "";
+            div.className = "cell" + state;
+            div.textContent = cell || "";
+            if (!cell && gameStatus === "ongoing") {
+              div.onclick = () => makeMove(r, c);
+            }
+            el.appendChild(div);
+          });
+        });
+      }
+
+      function setStatus(msg) {
+        document.getElementById("status").textContent = msg;
+      }
+
+      function showError(msg) {
+        document.getElementById("error").textContent = msg;
+      }
+
+      function clearError() {
+        document.getElementById("error").textContent = "";
+      }
+    </script>
+  </body>
+</html>
