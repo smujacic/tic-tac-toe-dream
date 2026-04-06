@@ -11,14 +11,14 @@ A browser-based Tic Tac Toe game with a FastAPI backend and SQLite database.
 **1. Create and activate a virtual environment**
 
 ```bash
-python -m venv venv
+python3 -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
 ```
 
 **2. Install dependencies**
 
 ```bash
-pip install fastapi uvicorn sqlalchemy alembic pydantic python-dotenv
+pip install "fastapi[standard]" sqlalchemy alembic pydantic python-dotenv
 ```
 
 **3. Configure environment variables**
